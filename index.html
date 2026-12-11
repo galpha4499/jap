@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>Jap</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jap">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#141414">
+
+<meta name="claude:search" content="A personal daily jap tracker for mantra chanting. Tabs hold a chalisa and a prarthana to read and five mantras; tapping anywhere on the screen adds one count, with a 108-bead mala ring that fills as you go. Quiet greyscale styling for discreet use, like a digital japa mala or tally counter.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: devotional, quiet, unhurried — a sadhana companion, not a gadget
+   IDEA: a rudraksha mala held in the hand; each tap moves one bead
+   PICTURE: the bead ring around the count, filling as jap proceeds
+   COLOUR and TYPE: discreet greyscale only, light beads on charcoal; Tiro Devanagari for mantras, Mukta for UI
+   LAYOUT: tabs across the top, the mantra, then the ring filling the rest; whole screen is the button */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f3,#141414);--bg2:light-dark(#dcdcdc,#2a2a2a);--ink:light-dark(#1e1e1e,#e6e6e6);--mute:light-dark(#6e6e6e,#9a9a9a);--gold:light-dark(#2e2e2e,#d4d4d4);--red:light-dark(#5c5c5c,#5e5e5e);--bead:light-dark(#d2d2d2,#2c2c2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:var(--bg);color:var(--ink);font:16px/1.55 Mukta,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px) 0;font-size:14px;color:var(--mute)}
+.top b{color:var(--ink);font-weight:600}
+.top .sp{flex:1}
+.ib{background:none;border:0;min-height:40px;padding:0 10px;border-radius:20px;color:var(--mute)}
+.ib:hover{background:var(--bg2)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px max(3vw,12px);scrollbar-width:none;border-bottom:1px solid var(--bg2)}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1px solid var(--bg2);background:var(--bg);border-radius:22px;min-height:44px;padding:4px 14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.2}
+.tab .n{font-weight:600;font-size:14px;white-space:nowrap}
+.tab .c{font-size:12px;color:var(--mute);white-space:nowrap}
+.tab.on{background:var(--red);border-color:var(--red);color:#fff}
+.tab.on .c{color:#e4e4e4}
+.tab.done:not(.on){border-color:var(--gold)}
+.tab.done .c::before{content:"✓ ";color:var(--ink)}
+.tab.on.done .c::before{color:#fff}
+</style>
+<div class="top"><span>Aaj ki sadhana</span><span class="sp"></span><span id="streak"></span><button class="ib" id="snd">Sound on</button><button class="ib" id="rst">Reset all</button></div>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+
+<style>
+main{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;padding:14px max(4vw,14px) 96px;touch-action:manipulation;cursor:pointer;min-height:0}
+.who{font-size:13px;color:var(--mute);letter-spacing:.02em}
+.mantra{font-family:"Tiro Devanagari Hindi",serif;font-size:clamp(21px,5.2vw,32px);line-height:1.5;text-align:center;max-width:34ch;margin:4px 0 8px;text-wrap:balance}
+.ringbox{position:relative;width:min(88vw,52vh,440px);aspect-ratio:1;margin:auto 0}
+.ringbox svg{position:absolute;inset:0;width:100%;height:100%}
+.ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.num{font-size:clamp(64px,19vw,112px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.of{font-size:15px;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin-top:6px;text-align:center}
+.bead{fill:var(--bead);transition:fill .2s}
+.bead.f{fill:var(--gold)}
+.bead.cur{fill:var(--red)}
+.meru{fill:var(--red)}
+.pulse{animation:p .18s ease-out}
+@keyframes p{from{transform:scale(1.04)}to{transform:scale(1)}}
+.donebar{display:none;margin-top:10px;font-weight:600;color:var(--ink);text-align:center}
+.next{display:none;margin-top:12px;border:0;background:var(--gold);color:var(--bg);border-radius:30px;min-height:58px;padding:0 28px;font-weight:700;font-size:18px}
+.complete .next{display:block}
+.complete .donebar{display:block}
+.undo{position:absolute;left:max(4vw,14px);bottom:16px;border:2px solid var(--mute);background:var(--bg2);border-radius:32px;min-height:64px;min-width:110px;padding:0 26px;color:var(--ink);font-size:24px;font-weight:700}
+.rs{position:absolute;right:max(4vw,14px);bottom:16px;border:1px solid var(--bg2);background:var(--bg);border-radius:24px;min-height:48px;padding:0 18px;color:var(--mute);font-size:15px}
+</style>
+<main id="main">
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="who" id="who"></div>
+    <div class="mantra" id="mantra"></div>
+    <div class="ringbox" id="ringbox"><svg id="ring" viewBox="0 0 300 300" aria-hidden="true"></svg>
+      <div class="ctr"><div class="num" id="num">0</div><div class="of" id="of"></div></div></div>
+    <div class="donebar" id="donebar"></div>
+    <button class="next" id="next"></button>
+    <div class="hint" id="hint">Screen par kahin bhi tap kijiye · swipe left to undo</div>
+  </section>
+  <button class="undo" id="undo" aria-label="Undo one count">− 1</button>
+  <button class="rs" id="rs1">Reset</button>
+</main>
+
+<style>
+.chal{flex:1;overflow-y:auto;padding:18px max(5vw,16px) 30px;-webkit-user-select:text;user-select:text}
+.chal h2{font-family:"Tiro Devanagari Hindi",serif;font-weight:400;font-size:28px;line-height:1.2;margin:0 0 4px;text-align:center;color:var(--ink)}
+.chal .sub{text-align:center;color:var(--mute);font-size:13px;margin-bottom:18px}
+.chal .l{font-family:"Tiro Devanagari Hindi",serif;font-size:clamp(18px,4.6vw,22px);line-height:1.75;text-align:center;max-width:36ch;margin:0 auto 12px}
+.chal .hd{font-family:"Tiro Devanagari Hindi",serif;text-align:center;color:var(--mute);font-size:18px;margin:20px 0 10px}
+.chal .doha{font-weight:600}
+.fin{display:block;margin:26px auto 0;border:0;background:var(--red);color:#fff;border-radius:26px;min-height:52px;padding:0 30px;font-weight:600;font-size:17px}
+.fin.ok{background:var(--gold);color:var(--bg)}
+.rr{display:block;margin:14px auto 0;border:1px solid var(--bg2);background:none;border-radius:22px;min-height:44px;padding:0 20px;color:var(--mute)}
+</style>
+<section class="chal" id="chal" hidden></section>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+.dlg.on{display:flex}
+.box{background:var(--bg);color:var(--ink);border-radius:18px;padding:22px;max-width:340px;width:100%;text-align:center}
+.box p{margin:0 0 16px}
+.box button{min-height:44px;border-radius:22px;padding:0 20px;margin:4px;border:1px solid var(--bg2);background:var(--bg)}
+.box .yes{background:var(--red);color:#fff;border-color:var(--red)}
+</style>
+<div class="dlg" id="dlg"><div class="box"><p id="dq">Aaj ki saari ginti reset kar doon?</p><button id="no">Rehne dijiye</button><button class="yes" id="yes">Reset</button></div></div>
+
+<script>
+{
+const CHALISA_TEXT = `दोहा :
+ॐ दन्तेश्वर्ये नमः पावन मंत्र पुनीत। सत्य सनातन शाश्वती, बीजक रूप प्रतीत।।
+अगम अगोचर अम्बिके निगुण निर्विकार। आदिशक्ति जगतारिणी, सगुण रूप साकार।।
+॥ चौपाई ॥
+दन्तेश्वरी देवी जगदम्बे। नमो नमः भानेश्वरी अम्बे।।
+शिवानी पार्वती जगमाता। दन्तेश्वरी श्यामांगी सुजाता।।
+दुर्गा काली नाम तुम्हारे। बहुविधि रूप भक्त हित धारे।।
+शरण गहे जो शीश नवावैं। काल कटे पुनि पाप नशावै।।
+डंकिनी शंखिनी संगम पावन। भव्यधाम स्थित मनभावन।।
+बंजारिन है स्वागत द्वारे। दर्शन निशिदिन साँझ सकारे।।
+भानेश्वरी का पुण्य बसेरा। सख्यभाव अनुजा का डेरा।।
+शक्ति सती शाम्भवी भवानी। गौरी शारदे माँ कल्याणी।।
+वारंगल से जगहित आई। करता चला नृपति अगुआई।।
+वचनबद्ध प्राप्त वरदाना। नुपुर ध्वनि जब सुना न काना।।
+लखा पलट ज्यौं दिव्य उजाला। हो गया शिला खण्ड तत्काला।।
+यज्ञकथा कविगण बहुबरनी। दक्ष सुता जग मंगल करणी।।
+त्यागी प्राण जब अनल मंझारी। देह धरे घूमत त्रिपुरारी।।
+अंग विमोचित हुए जहाँ पर। पुण्य पीठ समरूप वहाँ पर।।
+दन्तसती माँ के स्थापित। श्री दन्तेश्वरी सिद्ध शक्तिपीठ।।
+शिवशंकर का मानस निजगण। रक्षक बन जो स्थित प्रतिक्षण।।
+तेहि अवसर नित भैरव तत्पर। चरणचिन्ह द्वय अंकित प्रस्तर।।
+ऐसे आन बसी दण्डक वन। माता कलिमल शोक नशावन।।
+नदी तीर मंदिर अति सुंदर। भवन दूसरा स्थित डोंगर।।
+जगदलपुर तो प्रति संवत्सर। माता गमन करे संग अनुचर।।
+अद्भुत बस्तर पर्व दशहरा। सीरासार जनु पुष्पक उतरा।।
+भीतर रैनी बाहिर रैनी। जोगी बिठाई जोगी उठनी।।
+आदि कुमारी काछिन गादीं। कुम्हड़ाकोट की यात्रा साधी।।
+बाजै तुरही ढोल मंजीरा। देव चढ़े फिर नाचत धीरा।।
+आंगा मावली अरू नर-नारी। देवी-देवता माँझी पुजारी।।
+रथ पर शोभित ध्वजा पताका। छत्र चँवर डोलीयुत् माता।।
+विजयादशमी पूर्ण करावै। दर्शन दे जग धाम को आवै।।
+नवरात्रि द्वय छटा निराली। मानो नगर होय दीवाली।।
+ज्योति कलश की जगमग माला। झिलमिल पुंजित धवल उजाला।।
+घृत अरु तेल की निर्मल बाती। सतत् अखण्ड जले नवरात्री।।
+अलौकिक सिद्धि यंत्र की पूजा। और मही पर ठौर न दूजा।।
+इंद्रजाल सब जादू टोना। रोग शोक यम से रखवाली।।
+निरखत काँपै नाम दिठौना। भूत पिशाच शत्रु बलशाली।।
+असुर मर्दिनी षट्भुज धारी। भूषण वसन तदपि अवकारी।।
+जयति जय दन्तेश्वरी माई। जड़ चेतन कण कण में समाई।।
+धर्म धुरंधर पंडित ज्ञानी। भूपति रंक सब भिक्षु दानी।।
+तांत्रिक मांत्रिक यती तपस्वी। साधु औघड़ सिद्ध यशस्वी।।
+ब्रह्मचारी गृहस्थी खेवक। वानपस्थी सन्यासी सेवक।।
+जो साधक ध्यावै चितलाई। सुमिरन करत सफल सेवकाई।।
+पाठ करे जो यह चालीसा। संकट हरै मिटै सब क्लेशा।।
+॥ दोहा ॥
+चरण कमल की साधना, भक्ति का व्यापार। श्रद्धा का सौद सुलभ, दर्शन का उपहार।।`;
+
+const PRARTHANA_TEXT = `जय अष्टादश भुजा धारीणी, प्रतिकार प्रतिहार धारीणी जय ।
+जय सर्वांग आभरण धारीणी, सुंदर त्रिनयन धारीणी जय ॥
+जय सुविशाल सिंह आरोहिणी, राक्षस दल संहारिणी जय ।
+जय भीषण भावभीति निवारिणी, निज जन संकट हारिणी जय ।
+जय दुर्गे मोहरण्वतारिणी, परम सुमंगल कारिणी जय ॥`;
+
+const ITEMS = [
+  {id:'chalisa', name:'Mata Danteshwari', kind:'read', title:'श्री दन्तेश्वरी चालीसा', text:CHALISA_TEXT},
+  {id:'prarthana', name:'Mata Durga', kind:'read', title:'Prarthana', text:PRARTHANA_TEXT},
+  {id:'chandika', name:'Mata Prachand Chandika', target:109, text:'ॐ श्रीं ह्रीं क्लीं ऐं वज्रवैरोचनीये हूँ हूँ फट् स्वाहा'},
+  {id:'matangi', name:'Mata Matangi', target:108, text:'ॐ ह्रीं क्लीं हूँ मातङ्ग्यै फट् स्वाहा'},
+  {id:'kamala', name:'Mata Kamala', target:108, text:'ॐ ऐं ह्रीं श्रीं क्लीं ह्सौः जगत्प्रसूत्यै नमः'},
+  {id:'bagala', name:'Mata Bagalamukhi', target:108, text:'ॐ ह्लीं बगलामुखि सर्वदुष्टानां वाचं मुखं स्तम्भय जिह्वां कीलय कीलय बुद्धिं नाशय ह्लीं ॐ स्वाहा'},
+  {id:'kali', name:'Mata Kali', target:108, text:'ॐ क्रीं क्रीं क्रीं ह्रीं ह्रीं हूँ हूँ दक्षिणे कालिके क्रीं क्रीं क्रीं ह्रीं ह्रीं हूँ हूँ स्वाहा'}
+];
+
+const KEY = 'japTracker.v1';
+const $ = id => document.getElementById(id);
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+
+let S = {date: today(), counts:{}, read:{}, active:'chalisa', sound:true, history:{}};
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
+S.read = S.read || {}; if (S.chalisa) S.read.chalisa = true; delete S.chalisa;
+
+function rollDay(){
+  if (S.date < today()) {
+    S.history[S.date] = allDone();
+    S.date = today(); S.counts = {}; S.read = {}; S.active = 'chalisa';
+    localSave(); pushRemote();
+  }
+}
+function localSave(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+function save(){ S.updated = Date.now(); localSave(); pushRemote(); }
+
+let syncing = false;
+function pushRemote(){}
+function connect(){ try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e) {} }
+const cnt = it => S.counts[it.id] || 0;
+const isDone = it => it.kind === 'read' ? !!S.read[it.id] : cnt(it) >= it.target;
+const allDone = () => ITEMS.every(isDone);
+function streak(){
+  let n = allDone() ? 1 : 0; const d = new Date();
+  for (;;) { d.setDate(d.getDate()-1);
+    const k = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    if (S.history[k]) n++; else break; }
+  return n;
+}
+
+/* sound */
+let ac;
+function tone(f, dur, vol){
+  if (!S.sound) return;
+  try {
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+  } catch(e) {}
+}
+const tick = () => { tone(880, .07, .05); try{navigator.vibrate&&navigator.vibrate(12)}catch(e){} };
+const bell = () => { tone(660, 1.6, .18); setTimeout(()=>tone(990,1.4,.1),120); try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){} };
+
+/* keep screen awake */
+let lock;
+async function wake(){ try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release',()=>lock=null); } } catch(e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') { rollDay(); render(); wake(); } });
+
+/* render */
+function renderTabs(){
+  $('tabs').innerHTML = ITEMS.map(it => {
+    const c = it.kind==='read' ? (S.read[it.id] ? 'Poorna' : 'Path') : cnt(it)+' / '+it.target;
+    return `<button class="tab${it.id===S.active?' on':''}${isDone(it)?' done':''}" role="tab" data-id="${it.id}"><span class="n">${it.name}</span><span class="c">${c}</span></button>`;
+  }).join('');
+  const on = $('tabs').querySelector('.on'); if (on) on.scrollIntoView({block:'nearest',inline:'center'});
+  const s = streak(); $('streak').innerHTML = s ? `<b>${s}</b> din ki lagan` : '';
+  $('snd').textContent = S.sound ? 'Sound on' : 'Sound off';
+}
+function buildRing(n){
+  const R = 132, cx = 150, cy = 150; let h = '';
+  for (let i=0;i<n;i++){
+    const a = -Math.PI/2 + (i+0.5)*2*Math.PI/n;
+    h += `<circle class="bead" data-i="${i}" cx="${(cx+R*Math.cos(a)).toFixed(2)}" cy="${(cy+R*Math.sin(a)).toFixed(2)}" r="4.6"/>`;
+  }
+  h += `<circle class="meru" cx="150" cy="${150-R-1}" r="7.5"/>`;
+  $('ring').innerHTML = h; $('ring').dataset.n = n;
+}
+function paintRing(c, n){
+  const beads = $('ring').querySelectorAll('.bead');
+  beads.forEach((b,i) => { b.classList.toggle('f', i < c); b.classList.toggle('cur', i === c-1 && c < n); });
+}
+function renderRead(it){
+  const lines = it.text.split('\n').filter(l=>l.trim());
+  const done = !!S.read[it.id], nxt = ITEMS[ITEMS.indexOf(it)+1];
+  let mode = it.id==='chalisa' ? 'doha' : 'ch', out = `<h2>${it.title}</h2><div class="sub">Ek baar path · niche "Poorna" dabaiye</div>`;
+  for (const l of lines){
+    if (/^॥|^दोहा/.test(l.trim())) { mode = /दोहा/.test(l) ? 'doha' : 'ch'; out += `<div class="hd">${l.replace(/:$/,'')}</div>`; continue; }
+    out += `<p class="l${mode==='doha'?' doha':''}">${l}</p>`;
+  }
+  out += `<button class="fin${done?' ok':''}" id="fin">${done?'✓ Poorna — aage badhein':'Poorna'}</button>`;
+  if (done) out += `<button class="rr" id="rr">Reset</button>`;
+  $('chal').innerHTML = out;
+  $('fin').addEventListener('click', () => {
+    if (!S.read[it.id]) { S.read[it.id] = true; bell(); save(); }
+    if (nxt) go(nxt.id); else render();
+  });
+  if (done) $('rr').addEventListener('click', () => ask(it.id));
+}
+function render(){
+  renderTabs();
+  const it = ITEMS.find(x=>x.id===S.active) || ITEMS[0];
+  const read = it.kind==='read';
+  $('main').hidden = read; $('chal').hidden = !read;
+  if (read) { renderRead(it); return; }
+  $('who').textContent = it.name;
+  $('mantra').textContent = it.text;
+  if (+$('ring').dataset.n !== it.target) buildRing(it.target);
+  const c = cnt(it); $('num').textContent = c; $('of').textContent = 'of ' + it.target;
+  paintRing(c, it.target);
+  const done = c >= it.target, nxt = ITEMS[ITEMS.indexOf(it)+1];
+  $('stage').classList.toggle('complete', done);
+  $('donebar').textContent = done ? (nxt ? '✓ Poorna' : '✓ Aaj ki sadhana poorna') : '';
+  $('next').textContent = nxt ? `Aage badhein → ${nxt.name}` : '';
+  $('next').style.visibility = nxt ? 'visible' : 'hidden';
+  $('hint').style.visibility = done ? 'hidden' : 'visible';
+  $('hint').textContent = syncing ? 'Aapki ginti load ho rahi hai…' : 'Screen par kahin bhi tap kijiye · swipe left to undo';
+}
+function go(id){ S.active = id; save(); render(); const el = document.querySelector('.chal'); if (el) el.scrollTop = 0; }
+
+/* counting */
+function add(d){
+  if (syncing) return;
+  const it = ITEMS.find(x=>x.id===S.active); if (!it || it.kind==='read') return;
+  const c = cnt(it);
+  if (d > 0 && c >= it.target) { tone(220, .35, .12); try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){} return; }
+  const n = Math.max(0, Math.min(it.target, c + d));
+  if (n === c) return;
+  S.counts[it.id] = n; save();
+  if (d > 0) { if (n === it.target) bell(); else tick(); }
+  render();
+  const num = $('num'); num.classList.remove('pulse'); void num.offsetWidth; num.classList.add('pulse');
+}
+
+let sx = 0, sy = 0, down = false;
+$('stage').addEventListener('pointerdown', e => { down = true; sx = e.clientX; sy = e.clientY; wake(); });
+$('stage').addEventListener('pointerup', e => {
+  if (!down) return; down = false;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (dx < -50 && Math.abs(dx) > Math.abs(dy)) add(-1);
+  else if (Math.abs(dx) < 25 && Math.abs(dy) < 25) add(1);
+});
+$('stage').addEventListener('pointercancel', () => down = false);
+$('undo').addEventListener('click', () => add(-1));
+['pointerdown','pointerup'].forEach(ev => $('next').addEventListener(ev, e => { e.stopPropagation(); if (ev==='pointerdown') down = false; }));
+$('next').addEventListener('click', () => { const it = ITEMS.find(x=>x.id===S.active), nxt = ITEMS[ITEMS.indexOf(it)+1]; if (nxt) go(nxt.id); });
+document.addEventListener('keydown', e => {
+  if (e.key===' ' || e.key==='Enter') { if ((ITEMS.find(x=>x.id===S.active)||{}).kind!=='read') { e.preventDefault(); add(1); } }
+  else if (e.key==='Backspace') add(-1);
+});
+$('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.id); });
+$('snd').addEventListener('click', () => { S.sound = !S.sound; save(); renderTabs(); });
+let resetWhat = 'all';
+function ask(what){ resetWhat = what; const it = ITEMS.find(x=>x.id===what); $('dq').textContent = it ? it.name+' ki ginti reset kar doon?' : 'Aaj ki saari ginti reset kar doon?'; $('dlg').classList.add('on'); }
+$('rst').addEventListener('click', () => ask('all'));
+$('rs1').addEventListener('click', () => ask(S.active));
+$('no').addEventListener('click', () => $('dlg').classList.remove('on'));
+$('yes').addEventListener('click', () => { if (resetWhat==='all') { S.counts = {}; S.read = {}; S.active = 'chalisa'; } else { delete S.counts[resetWhat]; delete S.read[resetWhat]; } save(); $('dlg').classList.remove('on'); render(); });
+
+rollDay(); localSave(); render(); connect();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
