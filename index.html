@@ -66,6 +66,12 @@ main{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
 .num{font-size:clamp(64px,19vw,112px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
 .of{font-size:15px;color:var(--mute)}
 .hint{font-size:13px;color:var(--mute);margin-top:6px;text-align:center}
+.ml{display:block}.mantra b{font-weight:700}
+.long .mantra{line-height:1.4;margin-bottom:4px}
+.long .ml{padding:2px 0}
+.g{display:inline-block;margin:0 .35em}
+.mk{font-style:normal;font-family:Mukta,sans-serif;font-size:.5em;color:var(--mute);border:1px solid var(--bg2);border-radius:50%;display:inline-block;width:1.7em;height:1.7em;line-height:1.6em;text-align:center;vertical-align:middle;margin-right:.2em}
+.long .ringbox{width:min(80vw,38vh,380px)}
 .bead{fill:var(--bead);transition:fill .2s}
 .bead.f{fill:var(--gold)}
 .bead.cur{fill:var(--red)}
@@ -177,8 +183,10 @@ const ITEMS = [
   {id:'chandika', name:'Mata Prachand Chandika', target:109, text:'ॐ श्रीं ह्रीं क्लीं ऐं वज्रवैरोचनीये हूँ हूँ फट् स्वाहा'},
   {id:'matangi', name:'Mata Matangi', target:108, text:'ॐ ह्रीं क्लीं हूँ मातङ्ग्यै फट् स्वाहा'},
   {id:'kamala', name:'Mata Kamala', target:108, text:'ॐ ऐं ह्रीं श्रीं क्लीं ह्सौः जगत्प्रसूत्यै नमः'},
-  {id:'bagala', name:'Mata Bagalamukhi', target:108, text:'ॐ ह्लीं बगलामुखि सर्वदुष्टानां वाचं मुखं स्तम्भय जिह्वां कीलय कीलय बुद्धिं नाशय ह्लीं ॐ स्वाहा'},
-  {id:'kali', name:'Mata Kali', target:108, text:'ॐ क्रीं क्रीं क्रीं ह्रीं ह्रीं हूँ हूँ दक्षिणे कालिके क्रीं क्रीं क्रीं ह्रीं ह्रीं हूँ हूँ स्वाहा'}
+  {id:'bagala', name:'Mata Bagalamukhi', target:108, text:'ॐ ह्लीं बगलामुखि सर्वदुष्टानां वाचं मुखं स्तम्भय जिह्वां कीलय कीलय बुद्धिं नाशय ह्लीं ॐ स्वाहा',
+   lines:['ॐ ह्लीं <b>बगलामुखि</b>','सर्वदुष्टानां वाचं मुखं स्तम्भय','जिह्वां <span class="g">कीलय कीलय</span>','बुद्धिं नाशय','ह्लीं ॐ स्वाहा']},
+  {id:'kali', name:'Mata Kali', target:108, text:'ॐ क्रीं क्रीं क्रीं ह्रीं ह्रीं हूँ हूँ दक्षिणे कालिके क्रीं क्रीं क्रीं ह्रीं ह्रीं हूँ हूँ स्वाहा',
+   lines:['ॐ','<i class="mk">1</i><span class="g">क्रीं क्रीं क्रीं</span><span class="g">ह्रीं ह्रीं</span><span class="g">हूँ हूँ</span>','<b>दक्षिणे कालिके</b>','<i class="mk">2</i><span class="g">क्रीं क्रीं क्रीं</span><span class="g">ह्रीं ह्रीं</span><span class="g">हूँ हूँ</span>','स्वाहा']}
 ];
 
 const KEY = 'japTracker.v1';
@@ -280,7 +288,8 @@ function render(){
   $('main').hidden = read; $('chal').hidden = !read;
   if (read) { renderRead(it); return; }
   $('who').textContent = it.name;
-  $('mantra').textContent = it.text;
+  if (it.lines) $('mantra').innerHTML = it.lines.map(l => `<span class="ml">${l}</span>`).join(''); else $('mantra').textContent = it.text;
+  $('stage').classList.toggle('long', !!it.lines);
   if (+$('ring').dataset.n !== it.target) buildRing(it.target);
   const c = cnt(it); $('num').textContent = c; $('of').textContent = 'of ' + it.target;
   paintRing(c, it.target);
