@@ -52,7 +52,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tab.done .c::before{content:"✓ ";color:var(--ink)}
 .tab.on.done .c::before{color:#fff}
 </style>
-<div class="top"><span id="ajs">Aaj ki sadhana</span><span class="sp"></span><span id="streak"></span><button class="ib" id="snd">Sound on</button><button class="ib" id="rst">Reset all</button></div>
+<div class="top"><span id="ajs">Today</span><span class="sp"></span><span id="streak"></span><button class="ib" id="snd">Sound on</button><button class="ib" id="rst">Reset all</button></div>
 <nav class="tabs" id="tabs" role="tablist"></nav>
 
 <style>
@@ -95,10 +95,10 @@ main{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
       <div class="ctr"><div class="num" id="num">0</div><div class="of" id="of"></div></div></div>
     <div class="donebar" id="donebar"></div>
     <button class="next" id="next"></button>
-    <div class="hint" id="hint">Screen par kahin bhi tap kijiye · swipe left to undo</div>
+    <div class="hint" id="hint">Tap anywhere to count · swipe left to undo</div>
   </section>
   <button class="undo" id="undo" aria-label="Undo one count">− 1</button>
-  <button class="wc" id="wc1">✓ Poorna</button>
+  <button class="wc" id="wc1">✓ Complete</button>
   <button class="rs" id="rs1">Reset</button>
 </main>
 
@@ -123,7 +123,7 @@ main{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
 .box button{min-height:44px;border-radius:22px;padding:0 20px;margin:4px;border:1px solid var(--bg2);background:var(--bg)}
 .box .yes{background:var(--red);color:#fff;border-color:var(--red)}
 </style>
-<div class="dlg" id="dlg"><div class="box"><p id="dq">Aaj ki saari ginti reset kar doon?</p><input id="dn" type="number" inputmode="numeric" min="1" max="999" hidden style="font:inherit;width:6em;text-align:center;margin:0 0 14px;padding:8px;border-radius:12px;border:1px solid var(--bg2);background:var(--bg);color:var(--ink)"><button id="no">Rehne dijiye</button><button class="yes" id="yes">Reset</button></div></div>
+<div class="dlg" id="dlg"><div class="box"><p id="dq">Reset all of today's counts?</p><input id="dn" type="number" inputmode="numeric" min="1" max="999" hidden style="font:inherit;width:6em;text-align:center;margin:0 0 14px;padding:8px;border-radius:12px;border:1px solid var(--bg2);background:var(--bg);color:var(--ink)"><button id="no">Cancel</button><button class="yes" id="yes">Reset</button></div></div>
 
 <script>
 {
@@ -255,11 +255,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* render */
 function renderTabs(){
   $('tabs').innerHTML = ITEMS.map(it => {
-    const c = it.kind==='read' ? (S.read[it.id] ? 'Poorna' : 'Path') : cnt(it)+' / '+it.target;
+    const c = it.kind==='read' ? (S.read[it.id] ? 'Done' : 'To read') : cnt(it)+' / '+it.target;
     return `<button class="tab${it.id===S.active?' on':''}${isDone(it)?' done':''}" role="tab" data-id="${it.id}"><span class="n">${it.name}</span><span class="c">${c}</span></button>`;
   }).join('');
   const on = $('tabs').querySelector('.on'); if (on) on.scrollIntoView({block:'nearest',inline:'center'});
-  const s = streak(); $('streak').innerHTML = s ? `<b>${s}</b> din lagataar` : '';
+  const s = streak(); $('streak').innerHTML = s ? `<b>${s}</b> days in a row` : '';
   $('snd').textContent = S.sound ? 'Sound on' : 'Sound off';
 }
 function buildRing(n){
@@ -278,12 +278,12 @@ function paintRing(c, n){
 function renderRead(it){
   const lines = it.text.split('\n').filter(l=>l.trim());
   const done = !!S.read[it.id], nxt = ITEMS[ITEMS.indexOf(it)+1];
-  let mode = it.id==='chalisa' ? 'doha' : 'ch', out = `<h2>${it.title}</h2><div class="sub">Ek baar path · niche "Poorna" dabaiye</div>`;
+  let mode = it.id==='chalisa' ? 'doha' : 'ch', out = `<h2>${it.title}</h2><div class="sub">Read once · then tap "Done" below</div>`;
   for (const l of lines){
     if (/^॥|^दोहा/.test(l.trim())) { mode = /दोहा/.test(l) ? 'doha' : 'ch'; out += `<div class="hd">${l.replace(/:$/,'')}</div>`; continue; }
     out += `<p class="l${mode==='doha'?' doha':''}">${l}</p>`;
   }
-  out += `<button class="fin${done?' ok':''}" id="fin">${done?'✓ Poorna — aage badhein':'Poorna'}</button>`;
+  out += `<button class="fin${done?' ok':''}" id="fin">${done?'✓ Done — next':'Done'}</button>`;
   if (done) out += `<button class="rr" id="rr">Reset</button>`;
   $('chal').innerHTML = out;
   $('fin').addEventListener('click', () => {
@@ -306,11 +306,11 @@ function render(){
   paintRing(c, it.target);
   const done = c >= it.target, nxt = ITEMS[ITEMS.indexOf(it)+1];
   $('stage').classList.toggle('complete', done);
-  $('donebar').textContent = done ? (nxt ? '✓ Poorna' : '✓ Aaj ki sadhana poorna') : '';
-  $('next').textContent = nxt ? `Aage badhein → ${nxt.name}` : '';
+  $('donebar').textContent = done ? (nxt ? '✓ Complete' : '✓ All done for today') : '';
+  $('next').textContent = nxt ? `Next → ${nxt.name}` : '';
   $('next').style.visibility = nxt ? 'visible' : 'hidden';
   $('hint').style.visibility = done ? 'hidden' : 'visible';
-  $('hint').textContent = syncing ? 'Aapki ginti load ho rahi hai…' : 'Screen par kahin bhi tap kijiye · swipe left to undo';
+  $('hint').textContent = syncing ? 'Loading your counts…' : 'Tap anywhere to count · swipe left to undo';
 }
 function go(id){ S.active = id; save(); render(); const el = document.querySelector('.chal'); if (el) el.scrollTop = 0; }
 
@@ -348,10 +348,10 @@ document.addEventListener('keydown', e => {
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.id); });
 $('snd').addEventListener('click', () => { S.sound = !S.sound; save(); renderTabs(); });
 let resetWhat = 'all', dlgMode = 'reset';
-function ask(what){ $('dn').hidden = true; dlgMode = 'reset'; resetWhat = what; const it = ITEMS.find(x=>x.id===what); $('dq').textContent = it ? it.name+' ki ginti reset kar doon?' : 'Aaj ki saari ginti reset kar doon?'; $('yes').textContent = 'Reset'; $('dlg').classList.add('on'); }
-function askDays(){ dlgMode = 'days'; $('dq').textContent = 'Aaj se pehle kitne din lagataar sadhana hui?'; $('dn').value = ''; $('dn').hidden = false; $('yes').textContent = 'Jod dein'; $('dlg').classList.add('on'); setTimeout(()=>$('dn').focus(), 50); }
+function ask(what){ $('dn').hidden = true; dlgMode = 'reset'; resetWhat = what; const it = ITEMS.find(x=>x.id===what); $('dq').textContent = it ? 'Reset the count for '+it.name+'?' : 'Reset all of today\'s counts?'; $('yes').textContent = 'Reset'; $('dlg').classList.add('on'); }
+function askDays(){ dlgMode = 'days'; $('dq').textContent = 'How many days in a row before today?'; $('dn').value = ''; $('dn').hidden = false; $('yes').textContent = 'Add'; $('dlg').classList.add('on'); setTimeout(()=>$('dn').focus(), 50); }
 $('ajs').addEventListener('click', askDays);
-function askComplete(){ const it = ITEMS.find(x=>x.id===S.active); if (!it || it.kind==='read' || cnt(it) >= it.target) return; $('dn').hidden = true; dlgMode = 'complete'; resetWhat = it.id; $('dq').textContent = it.name+' ki '+it.target+' ginti poori ho gayi? Yahan poorna kar doon?'; $('yes').textContent = 'Poorna karein'; $('dlg').classList.add('on'); }
+function askComplete(){ const it = ITEMS.find(x=>x.id===S.active); if (!it || it.kind==='read' || cnt(it) >= it.target) return; $('dn').hidden = true; dlgMode = 'complete'; resetWhat = it.id; $('dq').textContent = 'Finished all '+it.target+' for '+it.name+'? Mark it complete here?'; $('yes').textContent = 'Mark complete'; $('dlg').classList.add('on'); }
 $('wc1').addEventListener('click', askComplete);
 $('rst').addEventListener('click', () => ask('all'));
 $('rs1').addEventListener('click', () => ask(S.active));
