@@ -52,7 +52,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tab.done .c::before{content:"✓ ";color:var(--ink)}
 .tab.on.done .c::before{color:#fff}
 </style>
-<div class="top"><span>Aaj ki sadhana</span><span class="sp"></span><span id="streak"></span><button class="ib" id="snd">Sound on</button><button class="ib" id="rst">Reset all</button></div>
+<div class="top"><span id="ajs">Aaj ki sadhana</span><span class="sp"></span><span id="streak"></span><button class="ib" id="snd">Sound on</button><button class="ib" id="rst">Reset all</button></div>
 <nav class="tabs" id="tabs" role="tablist"></nav>
 
 <style>
@@ -123,7 +123,7 @@ main{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
 .box button{min-height:44px;border-radius:22px;padding:0 20px;margin:4px;border:1px solid var(--bg2);background:var(--bg)}
 .box .yes{background:var(--red);color:#fff;border-color:var(--red)}
 </style>
-<div class="dlg" id="dlg"><div class="box"><p id="dq">Aaj ki saari ginti reset kar doon?</p><button id="no">Rehne dijiye</button><button class="yes" id="yes">Reset</button></div></div>
+<div class="dlg" id="dlg"><div class="box"><p id="dq">Aaj ki saari ginti reset kar doon?</p><input id="dn" type="number" inputmode="numeric" min="1" max="999" hidden style="font:inherit;width:6em;text-align:center;margin:0 0 14px;padding:8px;border-radius:12px;border:1px solid var(--bg2);background:var(--bg);color:var(--ink)"><button id="no">Rehne dijiye</button><button class="yes" id="yes">Reset</button></div></div>
 
 <script>
 {
@@ -200,12 +200,11 @@ let S = {date: today(), counts:{}, read:{}, active:'chalisa', sound:true, histor
 /* keep a safety copy of saved days before anything changes; restore from it if the main copy is missing */
 const BK = KEY + '.backup';
 const hcount = r => { try { return Object.keys(JSON.parse(r).history || {}).length; } catch(e) { return -1; } };
-try {
-  let raw = localStorage.getItem(KEY); const bk = localStorage.getItem(BK);
-  if (!raw && bk) raw = bk;
-  if (raw && hcount(raw) >= 0 && (!bk || hcount(raw) >= hcount(bk))) localStorage.setItem(BK, raw);
-  if (raw) S = Object.assign(S, JSON.parse(raw));
-} catch(e) {}
+let raw = null, bk = null;
+try { raw = localStorage.getItem(KEY); bk = localStorage.getItem(BK); } catch(e) {}
+if (!raw && bk) raw = bk;
+try { if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) { if (bk) { try { S = Object.assign(S, JSON.parse(bk)); } catch(_) {} } }
+try { if (raw && hcount(raw) >= 0 && (!bk || hcount(raw) >= hcount(bk))) localStorage.setItem(BK, raw); } catch(e) {}
 S.history = S.history || {}; S.counts = S.counts || {};
 S.read = S.read || {}; if (S.chalisa) S.read.chalisa = true; delete S.chalisa;
 
@@ -342,19 +341,22 @@ $('undo').addEventListener('click', () => add(-1));
 ['pointerdown','pointerup'].forEach(ev => $('next').addEventListener(ev, e => { e.stopPropagation(); if (ev==='pointerdown') down = false; }));
 $('next').addEventListener('click', () => { const it = ITEMS.find(x=>x.id===S.active), nxt = ITEMS[ITEMS.indexOf(it)+1]; if (nxt) go(nxt.id); });
 document.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') { if (e.key==='Enter') $('yes').click(); return; }
   if (e.key===' ' || e.key==='Enter') { if ((ITEMS.find(x=>x.id===S.active)||{}).kind!=='read') { e.preventDefault(); add(1); } }
   else if (e.key==='Backspace') add(-1);
 });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.id); });
 $('snd').addEventListener('click', () => { S.sound = !S.sound; save(); renderTabs(); });
 let resetWhat = 'all', dlgMode = 'reset';
-function ask(what){ dlgMode = 'reset'; resetWhat = what; const it = ITEMS.find(x=>x.id===what); $('dq').textContent = it ? it.name+' ki ginti reset kar doon?' : 'Aaj ki saari ginti reset kar doon?'; $('yes').textContent = 'Reset'; $('dlg').classList.add('on'); }
-function askComplete(){ const it = ITEMS.find(x=>x.id===S.active); if (!it || it.kind==='read' || cnt(it) >= it.target) return; dlgMode = 'complete'; resetWhat = it.id; $('dq').textContent = it.name+' ki '+it.target+' ginti poori ho gayi? Yahan poorna kar doon?'; $('yes').textContent = 'Poorna karein'; $('dlg').classList.add('on'); }
+function ask(what){ $('dn').hidden = true; dlgMode = 'reset'; resetWhat = what; const it = ITEMS.find(x=>x.id===what); $('dq').textContent = it ? it.name+' ki ginti reset kar doon?' : 'Aaj ki saari ginti reset kar doon?'; $('yes').textContent = 'Reset'; $('dlg').classList.add('on'); }
+function askDays(){ dlgMode = 'days'; $('dq').textContent = 'Aaj se pehle kitne din lagataar sadhana hui?'; $('dn').value = ''; $('dn').hidden = false; $('yes').textContent = 'Jod dein'; $('dlg').classList.add('on'); setTimeout(()=>$('dn').focus(), 50); }
+$('ajs').addEventListener('click', askDays);
+function askComplete(){ const it = ITEMS.find(x=>x.id===S.active); if (!it || it.kind==='read' || cnt(it) >= it.target) return; $('dn').hidden = true; dlgMode = 'complete'; resetWhat = it.id; $('dq').textContent = it.name+' ki '+it.target+' ginti poori ho gayi? Yahan poorna kar doon?'; $('yes').textContent = 'Poorna karein'; $('dlg').classList.add('on'); }
 $('wc1').addEventListener('click', askComplete);
 $('rst').addEventListener('click', () => ask('all'));
 $('rs1').addEventListener('click', () => ask(S.active));
 $('no').addEventListener('click', () => $('dlg').classList.remove('on'));
-$('yes').addEventListener('click', () => { if (dlgMode==='complete') { const it = ITEMS.find(x=>x.id===resetWhat); if (it) { S.counts[it.id] = it.target; bell(); } dlgMode = 'reset'; save(); $('dlg').classList.remove('on'); render(); return; } if (resetWhat==='all') { S.counts = {}; S.read = {}; S.active = 'chalisa'; } else { delete S.counts[resetWhat]; delete S.read[resetWhat]; } save(); $('dlg').classList.remove('on'); render(); });
+$('yes').addEventListener('click', () => { if (dlgMode==='days') { const n = Math.min(999, parseInt($('dn').value, 10) || 0); if (n > 0) { const d = new Date(); for (let i=0;i<n;i++){ d.setDate(d.getDate()-1); const k = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); S.history[k] = true; } save(); } dlgMode = 'reset'; $('dn').hidden = true; $('dlg').classList.remove('on'); render(); return; } if (dlgMode==='complete') { const it = ITEMS.find(x=>x.id===resetWhat); if (it) { S.counts[it.id] = it.target; bell(); } dlgMode = 'reset'; save(); $('dlg').classList.remove('on'); render(); return; } if (resetWhat==='all') { S.counts = {}; S.read = {}; S.active = 'chalisa'; } else { delete S.counts[resetWhat]; delete S.read[resetWhat]; } save(); $('dlg').classList.remove('on'); render(); });
 
 rollDay(); localSave(); render(); connect();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
