@@ -207,16 +207,18 @@ if (!raw && bk) raw = bk;
 try { if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) { if (bk) { try { S = Object.assign(S, JSON.parse(bk)); } catch(_) {} } }
 try { if (raw && hcount(raw) >= 0 && (!bk || hcount(raw) >= hcount(bk))) localStorage.setItem(BK, raw); } catch(e) {}
 S.history = S.history || {}; S.counts = S.counts || {};
+/* bring back any past day that only the safety copy still has */
+try { const h = JSON.parse(bk).history || {}; for (const k in h) if (!(k in S.history)) S.history[k] = h[k]; } catch(e) {}
 S.read = S.read || {}; if (S.chalisa) S.read.chalisa = true; delete S.chalisa;
 
 function rollDay(){
   if (S.date < today()) {
-    S.history[S.date] = allDone();
+    S.history[S.date] = anyDone(); /* a day with any jap or reading keeps the streak */
     S.date = today(); S.counts = {}; S.read = {}; S.active = 'chalisa';
     localSave(); pushRemote();
   }
 }
-function localSave(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+function localSave(){ const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); } catch(e) {} try { localStorage.setItem(BK, j); } catch(e) {} }
 function save(){ S.updated = Date.now(); localSave(); pushRemote(); }
 
 let syncing = false;
@@ -225,6 +227,7 @@ function connect(){ try { navigator.storage && navigator.storage.persist && navi
 const cnt = it => S.counts[it.id] || 0;
 const isDone = it => it.kind === 'read' ? !!S.read[it.id] : cnt(it) >= it.target;
 const allDone = () => ITEMS.every(isDone);
+const anyDone = () => ITEMS.some(it => it.kind === 'read' ? !!S.read[it.id] : cnt(it) > 0);
 function streak(){
   let n = allDone() ? 1 : 0; const d = new Date();
   for (;;) { d.setDate(d.getDate()-1);
@@ -260,7 +263,7 @@ function renderTabs(){
     return `<button class="tab${it.id===S.active?' on':''}${isDone(it)?' done':''}" role="tab" data-id="${it.id}"><span class="n">${it.name}</span><span class="c">${c}</span></button>`;
   }).join('');
   const on = $('tabs').querySelector('.on'); if (on) on.scrollIntoView({block:'nearest',inline:'center'});
-  const s = streak(); $('streak').innerHTML = s ? `<b>${s}</b> days in a row` : '';
+  const s = streak(); $('streak').innerHTML = `<b>${s}</b> ${s === 1 ? 'day' : 'days'} in a row`;
   $('snd').textContent = S.sound ? 'Sound on' : 'Sound off';
 }
 function buildRing(n){
@@ -351,13 +354,13 @@ $('snd').addEventListener('click', () => { S.sound = !S.sound; save(); renderTab
 let resetWhat = 'all', dlgMode = 'reset';
 function ask(what){ $('dn').hidden = true; dlgMode = 'reset'; resetWhat = what; const it = ITEMS.find(x=>x.id===what); $('dq').textContent = it ? 'Reset the count for '+it.name+'?' : 'Reset all of today\'s counts?'; $('yes').textContent = 'Reset'; $('dlg').classList.add('on'); }
 function askDays(){ dlgMode = 'days'; $('dq').textContent = 'How many days in a row before today?'; $('dn').value = ''; $('dn').hidden = false; $('yes').textContent = 'Add'; $('dlg').classList.add('on'); setTimeout(()=>$('dn').focus(), 50); }
-$('ajs').addEventListener('click', askDays);
+$('ajs').addEventListener('click', askDays); $('streak').addEventListener('click', askDays);
 function askComplete(){ const it = ITEMS.find(x=>x.id===S.active); if (!it || it.kind==='read' || cnt(it) >= it.target) return; $('dn').hidden = true; dlgMode = 'complete'; resetWhat = it.id; $('dq').textContent = 'Finished all '+it.target+' for '+it.name+'? Mark it complete here?'; $('yes').textContent = 'Mark complete'; $('dlg').classList.add('on'); }
 $('wc1').addEventListener('click', askComplete);
 $('rst').addEventListener('click', () => ask('all'));
 $('rs1').addEventListener('click', () => ask(S.active));
 $('no').addEventListener('click', () => $('dlg').classList.remove('on'));
-$('yes').addEventListener('click', () => { if (dlgMode==='days') { const n = Math.min(999, parseInt($('dn').value, 10) || 0); if (n > 0) { const d = new Date(); for (let i=0;i<n;i++){ d.setDate(d.getDate()-1); const k = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); S.history[k] = true; } save(); } dlgMode = 'reset'; $('dn').hidden = true; $('dlg').classList.remove('on'); render(); return; } if (dlgMode==='complete') { const it = ITEMS.find(x=>x.id===resetWhat); if (it) { S.counts[it.id] = it.target; bell(); } dlgMode = 'reset'; save(); $('dlg').classList.remove('on'); render(); return; } if (resetWhat==='all') { S.counts = {}; S.read = {}; S.active = 'chalisa'; } else { delete S.counts[resetWhat]; delete S.read[resetWhat]; } save(); $('dlg').classList.remove('on'); render(); });
+$('yes').addEventListener('click', () => { if (dlgMode==='days') { const n = Math.min(999, parseInt($('dn').value, 10) || 0); if (n > 0) { const d = new Date(); for (let i=0;i<n;i++){ d.setDate(d.getDate()-1); const k = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); S.history[k] = true; } d.setDate(d.getDate()-1); S.history[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')] = false; save(); } dlgMode = 'reset'; $('dn').hidden = true; $('dlg').classList.remove('on'); render(); return; } if (dlgMode==='complete') { const it = ITEMS.find(x=>x.id===resetWhat); if (it) { S.counts[it.id] = it.target; bell(); } dlgMode = 'reset'; save(); $('dlg').classList.remove('on'); render(); return; } if (resetWhat==='all') { S.counts = {}; S.read = {}; S.active = 'chalisa'; } else { delete S.counts[resetWhat]; delete S.read[resetWhat]; } save(); $('dlg').classList.remove('on'); render(); });
 
 rollDay(); localSave(); render(); connect();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
